@@ -4,6 +4,7 @@ const fs = require('node:fs')
 const assert = require('node:assert/strict')
 const smoke = process.argv.includes('--smoke')
 const output = path.join(__dirname, '.smoke')
+if (process.platform === 'darwin') app.dock.hide()
 if (smoke) {
   fs.mkdirSync(output, {recursive:true})
   app.setPath('userData', output)
@@ -58,6 +59,9 @@ function move(action) {
 
 const wait = ms => new Promise(resolve => setTimeout(resolve,ms))
 async function verify() {
+  assert.equal(tray.isDestroyed(), false)
+  assert(menu.items.some(item => item.label === 'Talktle 종료' && item.enabled))
+  if (process.platform === 'darwin') assert.equal(app.dock.isVisible(), false)
   const js = code => win.webContents.executeJavaScript(code)
   apply({pass:true, opacity:.8, top:false})
   assert.equal(win.isAlwaysOnTop(),false)
@@ -102,7 +106,7 @@ async function launch() {
   config = timer.settings(raw)
   const area = screen.getPrimaryDisplay().workArea
   win = new BrowserWindow({
-    width:160,height:180,frame:false,transparent:true,resizable:false,
+    width:160,height:180,frame:false,transparent:true,resizable:false,skipTaskbar:true,
     x:area.x+area.width-185,y:area.y+area.height-200,show:false,
     webPreferences:{preload:path.join(__dirname,'preload.cjs'),sandbox:true}
   })
