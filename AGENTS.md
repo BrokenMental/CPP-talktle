@@ -11,7 +11,8 @@
 
 ## 작업과 검증
 
-- 설치와 실행은 README를 따른다. Node 내장 테스트를 우선 사용하고 새 의존성은 공식 지원 범위와 라이선스, package-lock.json을 확인한다.
-- 코드 변경 후 npm run check, npm test를 실행한다. 창과 입력, 그래픽 변경 시 npm run smoke로 실제 렌더링과 조작을 확인하고 두 OS의 검증 여부를 구분한다. 클릭 통과, 다른 앱 포커스, 다중 화면은 수동 확인 결과를 별도로 남긴다.
+- 설치와 실행은 README를 따른다. 기본 앱은 C++17이며 공통 타이머는 native/timer.hpp에 둔다. 변경한 OS의 빌드 스크립트로 공통 테스트와 앱 빌드를 확인한다. Windows 창이나 입력 변경 시 --smoke, 시간 처리 변경 시 --realtime 검사를 실행한다.
+- Electron은 SVG 원본 렌더링과 비교용이다. 도구 변경 시 npm run check, npm test를 실행하고 창이나 그래픽 변경 시 npm run smoke도 확인한다. 새 의존성은 공식 지원 범위와 라이선스, 관련 잠금 파일을 확인한다.
+- 두 OS의 검증 여부를 구분한다. 클릭 통과, 다른 앱 포커스, 다중 화면은 수동 확인 결과를 별도로 남긴다.
 - 현재 상태와 다음 작업은 TODO.md, 상세 이력은 todo_logs/todo_log_YYYY-MM-DD.md, 재사용할 교훈은 learning_logs/learning_log_YYYY-MM-DD.md에 작성한다. 같은 날은 기존 내용을 유지하고 제목을 달아 하단에 추가한다. 상세 기록과 학습 항목은 서로 연결한다.
 - 요청 없는 원격 생성, 푸시, 서명, 게시를 하지 않는다.

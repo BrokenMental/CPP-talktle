@@ -4,7 +4,9 @@
   "private": true,
   "main": "main.cjs",
   "scripts": {
-    "start": "electron .",
+    "start": "node tools/start.cjs",
+    "electron": "electron .",
+    "sprites": "electron . --sprites",
     "test": "node --test",
     "check": "node --check main.cjs && node --check preload.cjs && node --check pet.mjs",
     "smoke": "electron . --smoke"

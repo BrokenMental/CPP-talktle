@@ -3,10 +3,13 @@ const path = require('node:path')
 const fs = require('node:fs')
 const assert = require('node:assert/strict')
 const smoke = process.argv.includes('--smoke')
+const sprites = process.argv.includes('--sprites')
+const bench = process.argv.includes('--bench')
+if (sprites) app.commandLine.appendSwitch('force-device-scale-factor','1')
 const width = 120, height = 135
 const output = path.join(__dirname, '.smoke')
 if (process.platform === 'darwin') app.dock.hide()
-if (smoke) {
+if (smoke || sprites || bench) {
   fs.mkdirSync(output, {recursive:true})
   app.setPath('userData', output)
 }
@@ -59,6 +62,26 @@ function move(action) {
 }
 
 const wait = ms => new Promise(resolve => setTimeout(resolve,ms))
+async function exportSprites() {
+  const page = win.webContents
+  await page.insertCSS('* { animation:none!important; transition:none!important }')
+  const stride = width * 4
+  const atlas = Buffer.alloc(stride * height * 81)
+  for (let i = 0; i <= 80; ++i) {
+    send({preview:i/80})
+    await page.executeJavaScript('new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))')
+    const shot = await page.capturePage()
+    assert.deepEqual(shot.getSize(), {width,height})
+    const pixels = shot.toBitmap()
+    for (let row = 0; row < height; ++row) {
+      const offset = (Math.floor(i/9)*height+row)*9 + i%9
+      pixels.copy(atlas, offset*stride, row*stride, (row+1)*stride)
+    }
+  }
+  const bitmap = nativeImage.createFromBitmap(atlas,{width:9*width,height:9*height})
+  fs.writeFileSync(path.join(__dirname,'assets','talktle.png'),bitmap.toPNG())
+}
+
 async function verify() {
   assert.deepEqual(win.getContentSize(), [width, height])
   assert.equal(tray.isDestroyed(), false)
@@ -106,7 +129,7 @@ async function launch() {
   let raw
   try { raw = JSON.parse(fs.readFileSync(prefs,'utf8')) }
   catch (error) { if (error.code !== 'ENOENT') console.warn(error.message) }
-  config = timer.settings(raw)
+  config = timer.settings(bench ? {} : raw)
   const area = screen.getPrimaryDisplay().workArea
   win = new BrowserWindow({
     width,height,frame:false,transparent:true,resizable:false,skipTaskbar:true,
@@ -125,7 +148,11 @@ async function launch() {
   apply()
   win.showInactive()
 
-  if (smoke) {
+  if (bench) setTimeout(() => app.quit(), 25000)
+  if (sprites) {
+    await exportSprites()
+    app.quit()
+  } else if (smoke) {
     await verify()
     app.quit()
   }
