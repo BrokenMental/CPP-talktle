@@ -17,6 +17,16 @@ export function frame(elapsed, {seconds, pass}) {
   }
 }
 
+export function pose(progress) {
+  const t = Math.max(0, (progress - .05) / .95)
+  return {
+    x: 48 + 76 * (1 - (1 - t) ** 1.6),
+    y: 134 - 48 * t ** 1.65,
+    scale: .62 + .38 * Math.min(1, t * 4),
+    legs: Math.min(1, t * 3)
+  }
+}
+
 const palette = [[54,185,132], [146,204,83], [253,202,64], [255,147,62], [246,87,80]]
 export function shell(progress) {
   const index = Math.min(3, Math.floor(progress * 4))

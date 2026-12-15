@@ -1,6 +1,16 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {settings, shell, frame} from './timer.mjs'
+import {settings, shell, frame, pose} from './timer.mjs'
+
+test('start tucked in, then emerge sideways without clipping', () => {
+  assert.deepEqual(pose(.05), pose(0))
+  assert.equal(pose(0).legs, 0)
+  for (let i = 6; i <= 100; i++) {
+    const p = pose(i / 100)
+    assert(p.x > pose((i - 1) / 100).x)
+    assert(p.x + 34 * p.scale <= 160)
+  }
+})
 
 test('default cycle and five distinct colors', () => {
   const config = settings()

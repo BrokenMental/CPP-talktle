@@ -1,4 +1,4 @@
-import {frame, shell} from './timer.mjs'
+import {frame, shell, pose} from './timer.mjs'
 
 const button = document.querySelector('button')
 const head = document.querySelector('#head')
@@ -6,13 +6,12 @@ const dome = document.querySelector('#dome')
 let config, start, pointer
 
 function paint(progress, alert) {
-  const x = 49 + 82 * Math.pow(progress, .52)
-  const y = 130 - 40 * progress ** 1.8
-  head.style.transform = 'translate(' + x + 'px,' + y + 'px)'
+  const {x, y, scale, legs} = pose(progress)
+  head.style.transform = `translate(${x}px,${y}px) scale(${scale})`
   for (const line of document.querySelectorAll('#neck path')) {
     line.style.d = 'path("M 52 141 Q ' + (x - 14) + ' 147 ' + x + ' ' + y + '")'
   }
-  document.querySelector('#legs').style.transform = 'scale(' + Math.min(1, progress * 4) + ')'
+  document.querySelector('#legs').style.transform = 'scale(' + legs + ')'
   dome.setAttribute('fill', 'rgb(' + shell(progress) + ')')
   button.classList.toggle('due', alert)
   button.classList.toggle('hide', progress === 0)

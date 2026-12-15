@@ -3,6 +3,7 @@ const path = require('node:path')
 const fs = require('node:fs')
 const assert = require('node:assert/strict')
 const smoke = process.argv.includes('--smoke')
+const width = 120, height = 135
 const output = path.join(__dirname, '.smoke')
 if (process.platform === 'darwin') app.dock.hide()
 if (smoke) {
@@ -52,13 +53,14 @@ function move(action) {
   } else if (origin && action === 'drag') {
     const area = screen.getDisplayNearestPoint({x,y}).workArea
     const clamp = (v,min,max) => Math.min(max,Math.max(min,v))
-    win.setPosition(clamp(x-origin.x,area.x,area.x+area.width-160),
-      clamp(y-origin.y,area.y,area.y+area.height-180))
+    win.setPosition(clamp(x-origin.x,area.x,area.x+area.width-width),
+      clamp(y-origin.y,area.y,area.y+area.height-height))
   }
 }
 
 const wait = ms => new Promise(resolve => setTimeout(resolve,ms))
 async function verify() {
+  assert.deepEqual(win.getContentSize(), [width, height])
   assert.equal(tray.isDestroyed(), false)
   assert(menu.items.some(item => item.label === 'Talktle 종료' && item.enabled))
   if (process.platform === 'darwin') assert.equal(app.dock.isVisible(), false)
@@ -76,22 +78,23 @@ async function verify() {
   }
   const due = 'document.querySelector("button").classList.contains("due")'
   assert(await js(due))
-  const mouse = (type,x) => win.webContents.sendInputEvent({type,x,y:130,button:'left',clickCount:1,modifiers:type==='mouseMove'?['leftButtonDown']:[]})
+  const mouse = (type,x) => win.webContents.sendInputEvent({type,x,y:105,button:'left',clickCount:1,modifiers:type==='mouseMove'?['leftButtonDown']:[]})
   win.focus()
   await js("window.trace=[]; for(const name of ['pointerdown','pointermove','pointerup','click']) document.addEventListener(name,e=>trace.push([name,e.clientX,e.screenX,e.detail]))")
   await wait(200)
-  mouse('mouseDown',70)
+  mouse('mouseDown',30)
   await wait(80)
-  mouse('mouseMove',95)
+  mouse('mouseMove',55)
   await wait(80)
-  mouse('mouseUp',95)
+  mouse('mouseUp',55)
   await wait(250)
   console.log(await js('trace'))
   assert(await js(due), 'drag should preserve alert')
-  mouse('mouseDown',80)
-  mouse('mouseUp',80)
+  mouse('mouseDown',35)
+  mouse('mouseUp',35)
   await wait(500)
   assert.equal(await js(due),false)
+  assert(await js('document.querySelector("button").classList.contains("hide")'))
   console.log('Talktle smoke OK')
 }
 
@@ -106,8 +109,8 @@ async function launch() {
   config = timer.settings(raw)
   const area = screen.getPrimaryDisplay().workArea
   win = new BrowserWindow({
-    width:160,height:180,frame:false,transparent:true,resizable:false,skipTaskbar:true,
-    x:area.x+area.width-185,y:area.y+area.height-200,show:false,
+    width,height,frame:false,transparent:true,resizable:false,skipTaskbar:true,
+    x:area.x+area.width-width-25,y:area.y+area.height-height-20,show:false,
     webPreferences:{preload:path.join(__dirname,'preload.cjs'),sandbox:true}
   })
   win.setMenu(null)
@@ -115,7 +118,7 @@ async function launch() {
   ipcMain.on('menu', () => menu.popup({window:win}))
   ipcMain.on('move', (_,action) => move(action))
   await win.loadFile('index.html')
-  const icon = nativeImage.createFromPath(path.join(__dirname,'shell.png')).crop({x:0,y:79,width:103,height:100})
+  const icon = nativeImage.createFromPath(path.join(__dirname,'shell.png')).crop({x:0,y:61,width:72,height:72})
   assert(!icon.isEmpty())
   tray = new Tray(icon.resize({width:20,height:18}))
   tray.setToolTip('Talktle · 우클릭으로 설정')
