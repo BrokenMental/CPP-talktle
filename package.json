@@ -1,0 +1,13 @@
+{
+  "name": "talktle",
+  "version": "0.1.0",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test",
+    "check": "node --check main.cjs && node --check preload.cjs && node --check pet.mjs",
+    "smoke": "electron . --smoke"
+  },
+  "devDependencies": {"electron": "45.7.0"}
+}
