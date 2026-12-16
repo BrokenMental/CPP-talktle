@@ -213,17 +213,40 @@ LRESULT CALLBACK handler(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     return DefWindowProcW(hwnd, msg, wp, lp);
 }
 
+bool checkClickThrough() {
+    // Probe an opaque point on the shell without moving the user's mouse.
+    POINT shell{36, 97};
+    if (!ClientToScreen(window, &shell))
+        return false;
+    HWND behind = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, L"BUTTON", L"",
+                                  WS_POPUP, shell.x - 4, shell.y - 4, 9, 9, nullptr,
+                                  nullptr, GetModuleHandleW(nullptr), nullptr);
+    if (!behind)
+        return false;
+    bool ready = SetWindowPos(behind, window, 0, 0, 0, 0,
+                              SWP_SHOWWINDOW | SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE);
+    bool normal = WindowFromPoint(shell) == window;
+    command(3);
+    bool passed = WindowFromPoint(shell) == behind;
+    command(3);
+    bool restored = WindowFromPoint(shell) == window;
+    DestroyWindow(behind);
+    return ready && normal && passed && restored;
+}
+
 bool runSmoke() {
-    if (!(GetWindowLongPtrW(window, GWL_EXSTYLE) & WS_EX_TOOLWINDOW))
+    constexpr LONG_PTR required = WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST;
+    auto flags = GetWindowLongPtrW(window, GWL_EXSTYLE);
+    if ((flags & required) != required || (flags & WS_EX_APPWINDOW) ||
+        SendMessageW(window, WM_MOUSEACTIVATE, (WPARAM)window,
+                     MAKELPARAM(HTCLIENT, WM_LBUTTONDOWN)) != MA_NOACTIVATE)
         return false;
-    command(3);
-    if (!(GetWindowLongPtrW(window, GWL_EXSTYLE) & WS_EX_TRANSPARENT))
-        return false;
-    command(3);
     command(2);
     if (GetWindowLongPtrW(window, GWL_EXSTYLE) & WS_EX_TOPMOST)
         return false;
     command(2);
+    if (!(GetWindowLongPtrW(window, GWL_EXSTYLE) & WS_EX_TOPMOST))
+        return false;
     command(22);
     if (cfg.alpha != 60 || !render(40))
         return false;
@@ -267,7 +290,8 @@ int run(HINSTANCE instance) {
     if (!RegisterClassW(&wc))
         return 4;
     RECT a = workArea({0, 0});
-    window = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, wc.lpszClassName,
+    window = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE |
+                                 (cfg.top ? WS_EX_TOPMOST : 0), wc.lpszClassName,
                              L"Talktle", WS_POPUP, a.right - width - 25, a.bottom - height - 20,
                              width, height, nullptr, nullptr, instance, nullptr);
     if (!window)
@@ -291,6 +315,8 @@ int run(HINSTANCE instance) {
         return 8;
     SetWindowPos(window, nullptr, 0, 0, 0, 0,
                  SWP_SHOWWINDOW | SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOZORDER);
+    if (smoke && !checkClickThrough())
+        return 13;
     if (smoke && (!IsWindowVisible(window) || !runSmoke()))
         return 9;
     if (realtime) {
