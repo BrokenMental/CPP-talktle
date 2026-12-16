@@ -32,5 +32,20 @@ int main() {
     Settings loaded;
     loaded.load(fopen(".build/test-settings.json", "rb"));
     assert(!loaded.top && loaded.pass && loaded.seconds == 20 && loaded.alpha == 60);
+    assert(!loaded.positioned);
+    cfg.positioned = true;
+    cfg.x = -1590;
+    cfg.y = 0;
+    assert(cfg.save(fopen(".build/test-settings.json", "wb")));
+    Settings restored;
+    restored.load(fopen(".build/test-settings.json", "rb"));
+    assert(restored.positioned && restored.x == cfg.x && restored.y == cfg.y);
+    assert(!restored.top && restored.pass && restored.seconds == 20 && restored.alpha == 60);
+    for (auto data : {R"({"x":21})", R"({"x":1,"y":2.5})", R"({"x":999999999999,"y":3})"}) {
+        auto file = fopen(".build/test-settings.json", "wb");
+        assert(file && fputs(data, file) >= 0 && fclose(file) == 0);
+        restored.load(fopen(".build/test-settings.json", "rb"));
+        assert(!restored.positioned);
+    }
     puts("Native timer and settings OK");
 }

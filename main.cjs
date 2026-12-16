@@ -94,7 +94,7 @@ async function verify() {
   assert.equal(win.isAlwaysOnTop(),true)
   for (let i=0; i<=4; i++) {
     send({preview:i/4})
-    await wait(550)
+    await wait(i === 4 ? 950 : 550)
     const shot = await win.webContents.capturePage()
     assert(!shot.isEmpty())
     fs.writeFileSync(path.join(output, i+'.png'),shot.toPNG())

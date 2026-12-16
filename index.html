@@ -9,8 +9,8 @@ button { display:block; padding:0; border:0; background:transparent; cursor:poin
 svg { display:block; width:100vw; height:100vh; overflow:hidden }
 #eyes { transform-origin:0 -1px; animation:blink 5s infinite }
 @keyframes blink { 0%,91%,95%,100% {transform:scaleY(1)} 93% {transform:scaleY(.08)} }
-#bubble { opacity:0; transition:opacity .2s }
-.due #bubble { opacity:1 }
+#bubble { opacity:0; transform-origin:119px 51px; transform:scale(.2) }
+.due #bubble { opacity:1; transform:scale(1); transition:transform .8s cubic-bezier(.33,.67,.67,1) }
 #legs { transform-origin:47px 146px; transform:scale(0); transition:transform .28s ease-out }
 #neck path { transition:d .28s ease-out }
 #head { transform:translate(48px,134px) scale(.62); transition:transform .28s ease-out }

@@ -1,5 +1,6 @@
 #pragma once
 #include <algorithm>
+#include <charconv>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -12,6 +13,8 @@ constexpr int opacity[] = {100, 80, 60, 40};
 struct Settings {
     int seconds = 1200, alpha = 100;
     bool top = true, pass = false;
+    bool positioned = false;
+    int x = 0, y = 0;
 
     // Only accept the compact record written by Talktle (including Electron).
     void load(FILE *file) {
@@ -42,16 +45,28 @@ struct Settings {
             alpha = 40;
         top = !has("top", "false");
         pass = has("pass", "true");
+        auto coordinate = [&](const char *key, int &value) {
+            const char *p = strstr(data, key);
+            if (!p)
+                return false;
+            auto result = std::from_chars(p + strlen(key), data + n, value);
+            return result.ec == std::errc{} && result.ptr < data + n &&
+                   (*result.ptr == ',' || *result.ptr == '}');
+        };
+        positioned = coordinate("\"x\":", x) && coordinate("\"y\":", y);
     }
     bool save(FILE *file) const {
         if (!file)
             return false;
-        int result = fprintf(file, "{\"seconds\":%d,\"top\":%s,\"pass\":%s,\"opacity\":%s}",
+        char position[64] = {};
+        if (positioned)
+            snprintf(position, sizeof position, ",\"x\":%d,\"y\":%d", x, y);
+        int result = fprintf(file, "{\"seconds\":%d,\"top\":%s,\"pass\":%s,\"opacity\":%s%s}",
                              seconds, top ? "true" : "false", pass ? "true" : "false",
                              alpha == 40   ? "0.4"
                              : alpha == 60 ? "0.6"
                              : alpha == 80 ? "0.8"
-                                           : "1");
+                                           : "1", position);
         return fclose(file) == 0 && result > 0;
     }
 };

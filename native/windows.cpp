@@ -24,7 +24,9 @@ POINT press, origin;
 
 Ms now() { return static_cast<Ms>(GetTickCount64()); }
 
-bool render(int index) {
+constexpr int bubbleDuration = 800;
+
+bool render(int index, int opening = bubbleDuration) {
     // A top-down, premultiplied alpha bitmap is required by UpdateLayeredWindow.
     BITMAPINFO info{};
     auto &header = info.bmiHeader;
@@ -45,9 +47,21 @@ bool render(int index) {
         Gdiplus::Bitmap target(width, height, width * 4, PixelFormat32bppPARGB, (BYTE *)pixels);
         Gdiplus::Graphics g(&target);
         g.SetCompositingMode(Gdiplus::CompositingModeSourceCopy);
-        ok =
-            g.DrawImage(atlas, Gdiplus::Rect(0, 0, width, height), index % columns * width,
-                        index / columns * height, width, height, Gdiplus::UnitPixel) == Gdiplus::Ok;
+        const int x = index % columns * width, y = index / columns * height;
+        // Row 40 separates the speech bubble from the head in the final sprite.
+        const int split = opening < bubbleDuration ? 40 : 0;
+        ok = g.DrawImage(atlas, Gdiplus::Rect(0, split, width, height - split), x, y + split,
+                         width, height - split, Gdiplus::UnitPixel) == Gdiplus::Ok;
+        if (split && opening > 0) {
+            float remaining = 1.f - float(opening) / bubbleDuration;
+            float scale = 1.f - 0.8f * remaining * remaining;
+            Gdiplus::RectF bubble(89.f * (1 - scale), split * (1 - scale),
+                                  width * scale, split * scale);
+            g.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic);
+            g.SetPixelOffsetMode(Gdiplus::PixelOffsetModeHalf);
+            ok = ok && g.DrawImage(atlas, bubble, float(x), float(y), float(width), float(split),
+                                   Gdiplus::UnitPixel) == Gdiplus::Ok;
+        }
     }
     auto old = SelectObject(dc, dib);
     POINT src{};
@@ -62,9 +76,17 @@ bool render(int index) {
 
 bool refresh() {
     KillTimer(window, 1);
-    auto frame = clockwork.next(now(), cfg);
+    const Ms time = now();
+    auto frame = clockwork.next(time, cfg);
     visible = frame.index;
-    if (!render(visible))
+    int opening = visible == last && clockwork.retreat ? 0 : bubbleDuration;
+    if (visible == last && !clockwork.retreat) {
+        Ms elapsed = time - clockwork.start - cfg.seconds * 1000;
+        opening = int(std::clamp<Ms>(elapsed, 0, bubbleDuration));
+        if (opening < bubbleDuration)
+            frame.delay = std::min(32, bubbleDuration - opening);
+    }
+    if (!render(visible, opening))
         return false;
     return !frame.delay || SetTimer(window, 1, frame.delay, nullptr);
 }
@@ -84,6 +106,26 @@ RECT workArea(POINT p) {
     return m.rcWork;
 }
 
+POINT fit(POINT p, RECT a) {
+    return {std::clamp(p.x, a.left, std::max(a.left, a.right - width)),
+            std::clamp(p.y, a.top, std::max(a.top, a.bottom - height))};
+}
+
+void saveSettings() {
+    if (!smoke && !bench && !cfg.save(_wfopen(settingsPath, L"wb")))
+        MessageBoxW(window, L"설정을 저장할 수 없습니다.", L"Talktle", MB_OK);
+}
+
+void rememberPosition() {
+    RECT r;
+    if (GetWindowRect(window, &r)) {
+        cfg.positioned = true;
+        cfg.x = r.left;
+        cfg.y = r.top;
+        saveSettings();
+    }
+}
+
 void command(int id) {
     if (!id)
         return;
@@ -93,9 +135,10 @@ void command(int id) {
     }
     if (id == 4) {
         RECT a = workArea({0, 0});
-        SetWindowPos(window, nullptr, (a.left + a.right - width) / 2,
+        if (SetWindowPos(window, nullptr, (a.left + a.right - width) / 2,
                      (a.top + a.bottom - height) / 2, 0, 0,
-                     SWP_NOZORDER | SWP_NOSIZE | SWP_NOACTIVATE);
+                     SWP_NOZORDER | SWP_NOSIZE | SWP_NOACTIVATE))
+            rememberPosition();
         return;
     }
     if (id == 1)
@@ -113,8 +156,7 @@ void command(int id) {
         else
             return;
         style();
-        if (!smoke && !bench && !cfg.save(_wfopen(settingsPath, L"wb")))
-            MessageBoxW(window, L"설정을 저장할 수 없습니다.", L"Talktle", MB_OK);
+        saveSettings();
     }
     refresh();
 }
@@ -155,6 +197,18 @@ LRESULT CALLBACK handler(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     if (msg == taskbarCreated && tray.hIcon)
         Shell_NotifyIconW(NIM_ADD, &tray);
     switch (msg) {
+    case WM_DISPLAYCHANGE:
+    case WM_SETTINGCHANGE: {
+        RECT r;
+        if (hwnd == window && GetWindowRect(hwnd, &r)) {
+            POINT p{r.left, r.top};
+            POINT next = fit(p, workArea(p));
+            if (p.x != next.x || p.y != next.y)
+                SetWindowPos(hwnd, nullptr, next.x, next.y, 0, 0,
+                             SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+        break;
+    }
     case WM_TIMER:
         if (wp == 1) {
             refresh();
@@ -191,9 +245,8 @@ LRESULT CALLBACK handler(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (abs(dx) > 4 || abs(dy) > 4)
                 dragging = true;
             if (dragging) {
-                RECT a = workArea(p);
-                SetWindowPos(hwnd, nullptr, std::clamp(origin.x + dx, a.left, a.right - width),
-                             std::clamp(origin.y + dy, a.top, a.bottom - height), 0, 0,
+                POINT next = fit({origin.x + dx, origin.y + dy}, workArea(p));
+                SetWindowPos(hwnd, nullptr, next.x, next.y, 0, 0,
                              SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
             }
         }
@@ -201,7 +254,9 @@ LRESULT CALLBACK handler(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_LBUTTONUP:
         if (GetCapture() == hwnd) {
             ReleaseCapture();
-            if (!dragging)
+            if (dragging)
+                rememberPosition();
+            else
                 command(1);
         }
         return 0;
@@ -235,6 +290,14 @@ bool checkClickThrough() {
 }
 
 bool runSmoke() {
+    POINT negative = fit({-2000, 1200}, {-1920, 0, 0, 1032});
+    POINT removed = fit({2170, 300}, {0, 0, 1920, 1032});
+    if (negative.x != -1920 || negative.y != 1032 - height ||
+        removed.x != 1920 - width || removed.y != 300)
+        return false;
+    for (int ms : {0, 200, 400, 600, bubbleDuration})
+        if (!render(last, ms))
+            return false;
     constexpr LONG_PTR required = WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST;
     auto flags = GetWindowLongPtrW(window, GWL_EXSTYLE);
     if ((flags & required) != required || (flags & WS_EX_APPWINDOW) ||
@@ -290,9 +353,15 @@ int run(HINSTANCE instance) {
     if (!RegisterClassW(&wc))
         return 4;
     RECT a = workArea({0, 0});
+    POINT pos{a.right - width - 25, a.bottom - height - 20};
+    if (cfg.positioned) {
+        pos = {cfg.x, cfg.y};
+        a = workArea(pos);
+    }
+    pos = fit(pos, a);
     window = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE |
                                  (cfg.top ? WS_EX_TOPMOST : 0), wc.lpszClassName,
-                             L"Talktle", WS_POPUP, a.right - width - 25, a.bottom - height - 20,
+                             L"Talktle", WS_POPUP, pos.x, pos.y,
                              width, height, nullptr, nullptr, instance, nullptr);
     if (!window)
         return 5;
