@@ -1,6 +1,6 @@
 # Talktle 개발 지침
 
-상위 C:\dev\AGENTS.md의 Git 동기화, 변경 보존, 권한, 검증, 기록과 로컬 커밋 규칙을 함께 적용한다. 공통 사전은 ../dev-knowledge-base/README.md이며 세션별 준비와 목적별 조회는 상위 지침을 따른다. 작업 전 [README](README.md), [TODO](TODO.md)와 관련 날짜의 작업 기록을 읽는다.
+상위 C:\dev\AGENTS.md의 Git 동기화, 변경 보존, 권한, 검증, 기록과 로컬 커밋 규칙을 함께 적용한다. 공통 사전은 ../../dev-knowledge-base/README.md이며 세션별 준비와 목적별 조회는 상위 지침을 따른다. 작업 전 [README](README.md), [TODO](TODO.md)와 관련 날짜의 작업 기록을 읽는다.
 
 ## 제품 원칙
 
