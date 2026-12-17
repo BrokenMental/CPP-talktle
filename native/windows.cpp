@@ -20,6 +20,7 @@ const UINT taskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
 constexpr UINT trayMessage = WM_APP + 1;
 bool smoke, bench, dragging, realtime;
 bool reachedAlert;
+int cyclesLeft = 0;
 POINT press, origin;
 
 Ms now() { return static_cast<Ms>(GetTickCount64()); }
@@ -211,11 +212,17 @@ LRESULT CALLBACK handler(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     }
     case WM_TIMER:
         if (wp == 1) {
-            refresh();
-            if (realtime && visible == last && !clockwork.retreat)
-                reachedAlert = true;
-            if (realtime && reachedAlert && visible <= 1 && !clockwork.retreat)
+            if (!refresh() && cyclesLeft) {
                 DestroyWindow(hwnd);
+                return 0;
+            }
+            if (cyclesLeft && visible == last && !clockwork.retreat)
+                reachedAlert = true;
+            if (cyclesLeft && reachedAlert && visible <= 1 && !clockwork.retreat) {
+                reachedAlert = false;
+                if (--cyclesLeft == 0)
+                    DestroyWindow(hwnd);
+            }
         } else if (wp == 2)
             DestroyWindow(hwnd);
         return 0;
@@ -392,7 +399,11 @@ int run(HINSTANCE instance) {
         command(10);
         command(3);
     }
-    if (bench || smoke)
+    if (cyclesLeft && !realtime) {
+        // Run the normal timer without loading or writing the user's settings.
+        if (!SetTimer(window, 2, (cfg.seconds + 7) * 1000 * cyclesLeft + 60000, nullptr))
+            return 8;
+    } else if (bench || smoke)
         SetTimer(window, 2, realtime ? 32000 : bench ? 25000 : 600, nullptr);
     MSG msg{};
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
@@ -400,7 +411,7 @@ int run(HINSTANCE instance) {
         DispatchMessageW(&msg);
     }
     DestroyIcon(tray.hIcon);
-    if (realtime && (!reachedAlert || visible > 1 || clockwork.retreat))
+    if (cyclesLeft)
         return 12;
     return 0;
 }
@@ -410,6 +421,19 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, LPWSTR args, int) {
     realtime = wcscmp(args, L"--realtime") == 0;
     smoke = realtime || wcscmp(args, L"--smoke") == 0;
     bench = wcscmp(args, L"--bench") == 0;
+    if (realtime)
+        cyclesLeft = 1;
+    if (wcsncmp(args, L"--soak", 6) == 0) {
+        int count = 0, seconds = 0;
+        wchar_t extra;
+        if (swscanf(args, L"--soak %d %d%lc", &seconds, &count, &extra) != 2 ||
+            (seconds != 1200 && seconds != 20) || count < 1 || count > 86400 / seconds)
+            return 14;
+        bench = true;
+        cfg.seconds = seconds;
+        cfg.pass = true;
+        cyclesLeft = count;
+    }
     HANDLE lock =
         CreateMutexW(nullptr, FALSE, smoke || bench ? L"Local\\TalktleTest" : L"Local\\TalktlePet");
     if (!lock || GetLastError() == ERROR_ALREADY_EXISTS)
